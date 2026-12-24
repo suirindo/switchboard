@@ -26,7 +26,7 @@ jobs:
           solana-release/bin/solana-test-validator --bind-address "$gateway" --ledger local-ledger >validator.log 2>&1 &
           validator=$!
           cd "$GITHUB_WORKSPACE"
-          trap 'kill "$validator" || true; docker compose ps -a; docker compose logs --tail 16 | grep -Ei "exception|error|failed|unhealthy|started|ready" | cut -c1-210 || true; npm run docker:down' EXIT
+          trap 'kill "$validator" || true; docker compose ps -a; docker compose logs --tail 50 | grep -Ei "exception|error|failed|unhealthy|started|ready|unsupported|code:" | cut -c1-210 || true; npm run docker:down' EXIT
           curl -fsS --retry 25 --retry-delay 1 --retry-connrefused "http://$gateway:8899/health" | grep -x ok
           npm run docker:up
           sh docker/check-local.sh

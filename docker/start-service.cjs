@@ -4,6 +4,10 @@ const env = process.env
 const name = process.argv[2]
 if (!['core-engine', 'customer-api'].includes(name)) throw new Error('Unknown service')
 
+if (env.DATABASE_TYPE !== 'mongodb') {
+  throw new Error('The local service launcher requires DATABASE_TYPE=mongodb')
+}
+
 // Never use the sample signing secret. A local restart invalidates demo sessions.
 if (!env.JWT_SECRET || env.JWT_SECRET === 'your-secure-jwt-secret-here') {
   if (env.NODE_ENV !== 'development') throw new Error('Set JWT_SECRET outside development')

@@ -109,7 +109,7 @@ services:
 
       # Database configuration (choose mongodb or postgresql)
       - DATABASE_TYPE=${DATABASE_TYPE:-mongodb}
-      - MONGODB_URL=mongodb://switchboard:${MONGODB_PASSWORD:-switchboard123}@mongodb:27017/switchboard?authSource=admin
+      - MONGODB_URL=mongodb://switchboard:${MONGODB_PASSWORD:-switchboard123}@mongodb:27017/switchboard?authSource=admin&tls=false
       - POSTGRES_URL=postgres://switchboard:${POSTGRES_PASSWORD:-postgres123}@postgresql:5432/switchboard
 
       # Never inherit devnet, production keys or remote chain URLs from .env.
@@ -164,7 +164,7 @@ services:
 
       # Database configuration (choose mongodb or postgresql)
       - DATABASE_TYPE=${DATABASE_TYPE:-mongodb}
-      - MONGODB_URL=mongodb://switchboard:${MONGODB_PASSWORD:-switchboard123}@mongodb:27017/switchboard?authSource=admin
+      - MONGODB_URL=mongodb://switchboard:${MONGODB_PASSWORD:-switchboard123}@mongodb:27017/switchboard?authSource=admin&tls=false
       - POSTGRES_URL=postgres://switchboard:${POSTGRES_PASSWORD:-postgres123}@postgresql:5432/switchboard
 
       # Security configuration
@@ -222,6 +222,7 @@ services:
     ports:
       - "127.0.0.1:3333:3000"
     environment:
+      - GF_INSTALL_PLUGINS=${GF_INSTALL_PLUGINS-grafana-clickhouse-datasource}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin123}
     volumes:
       - grafana_data:/var/lib/grafana

@@ -9,6 +9,7 @@ sh docker/check-local.sh
 npm run docker:down
 ```
 
+The shared database manager uses Mongoose, so this launcher rejects PostgreSQL.
 The local stack uses MongoDB and binds published ports to loopback. Start a local
 Solana validator reachable at host.docker.internal:8899 or set LOCAL_SOLANA_RPC_URL
 to its local address. A healthy HTTP endpoint alone does not prove RPC connectivity.
