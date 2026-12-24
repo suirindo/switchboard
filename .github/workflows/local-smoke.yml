@@ -80,7 +80,10 @@ jobs:
             sleep 1
           done
           curl -fsS http://"$GATEWAY":8899/health | grep -x ok
-          docker compose up -d
+          docker compose up -d engine
+          ip=$(docker inspect -f '{{.NetworkSettings.Networks.local92.IPAddress}}' "$(docker compose ps -q engine)")
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused -o /dev/null -w 'engine ready HTTP %{http_code}\n' "http://$ip:3001/health"
+          docker compose up -d customer
           sleep 7
           for delay in 0 32; do
             sleep "$delay"
