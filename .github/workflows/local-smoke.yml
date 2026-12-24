@@ -60,6 +60,7 @@ jobs:
             default:
               internal: true
           YAML
+          mkdir -p logs
           export COMPOSE_FILE=local.yml
           trap 'docker compose ps -a; docker compose logs --tail 10; docker compose down' EXIT
           docker compose up -d
