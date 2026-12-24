@@ -30,4 +30,8 @@ jobs:
           curl -fsS --retry 25 --retry-delay 1 --retry-connrefused "http://$gateway:8899/health" | grep -x ok
           npm run docker:up
           sh docker/check-local.sh
+          docker compose ps -a
+          docker compose exec -T clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "SELECT count() FROM chainsync_analytics.coordination_logs"' | grep -Ex '[1-9][0-9]*'
+          docker compose logs core-engine customer-api | grep 'Database connection established successfully' | cut -c1-150
+          if docker compose logs | grep -Ei 'Failed to initialize authentication|unhandled rejection|Error:|DB::Exception'; then exit 1; fi
           if docker compose logs | grep -q 'Solana connection check failed'; then exit 1; fi

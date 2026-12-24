@@ -1,6 +1,6 @@
 # Local services
 
-Use Docker Compose v2.17+ and Node 22. From the repository root on a fresh checkout:
+Use Docker Compose with `--wait-timeout` support and Node 22. From the repository root on a fresh checkout:
 
 ```sh
 cp .env.example .env  # only if you have no local .env yet

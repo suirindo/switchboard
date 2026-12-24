@@ -306,10 +306,10 @@ ALTER TABLE blockchain_events ADD INDEX idx_deployment (deployment_id) TYPE bloo
 
 -- Performance metrics indexes
 ALTER TABLE performance_metrics ADD INDEX idx_service_metric (service_name, metric_name) TYPE minmax GRANULARITY 1;
-ALTER TABLE performance_metrics ADD INDEX idx_tags (tags) TYPE bloom_filter GRANULARITY 1;
+ALTER TABLE performance_metrics ADD INDEX idx_tags (mapKeys(tags)) TYPE bloom_filter GRANULARITY 1;
 
 -- Coordination logs indexes
-ALTER TABLE coordination_logs ADD INDEX idx_performance_tier (performance_tier) TYPE set GRANULARITY 1;
+ALTER TABLE coordination_logs ADD INDEX idx_performance_tier (performance_tier) TYPE set(16) GRANULARITY 1;
 ALTER TABLE coordination_logs ADD INDEX idx_deployment (deployment_id) TYPE bloom_filter GRANULARITY 1;
 
 -- =====================================================
@@ -340,7 +340,7 @@ INSERT INTO performance_metrics VALUES
 
 -- Insert sample coordination log
 INSERT INTO coordination_logs VALUES
-('coord_123', 'deploy_123', now64() - 1, now64() - 0.8, now64() - 0.5, now64() - 0.2, 250, 180, 70, ['ethereum', 'polygon'], 2, true, NULL, 'solana_tx_456', 'good');
+('coord_123', 'deploy_123', now64() - INTERVAL 1 SECOND, now64() - INTERVAL 800 MILLISECOND, now64() - INTERVAL 500 MILLISECOND, now64() - INTERVAL 200 MILLISECOND, 250, 180, 70, ['ethereum', 'polygon'], 2, true, NULL, 'solana_tx_456', 'good');
 
 -- =====================================================
 -- USER MANAGEMENT
