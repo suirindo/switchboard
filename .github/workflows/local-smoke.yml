@@ -1,0 +1,79 @@
+name: Local-only Switchboard service smoke test
+on:
+  push:
+    branches: [verify/92-docker-local]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'suirindo/switchboard'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Inspect upstream Compose and build the services
+        run: |
+          docker version
+          docker compose version
+          docker compose config -q
+          node --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:core
+          npm run build -w @switchboard/customer-api
+          npm run build -w @switchboard/core-engine
+      - name: Exercise the service classes with local overrides and no chain credentials
+        run: |
+          cat > smoke.cjs <<'JS'
+          const engine = process.argv[2] === 'engine'
+          const Service = engine ? require('./packages/services/core-engine/dist').CoreEngineService :
+            require('./packages/services/customer-api/dist').CustomerApiService
+          const options = engine ?
+            {name:'core_engine_local', version:'0.1.0', port:3001, solanaRpcUrl:'http://127.0.0.1:8899',
+             chains:{}, streamingEnabled:false, batchProcessingSize:50, coordinationLatencyTarget:400} :
+            {name:'customer_api_local', version:'0.1.0', port:3000,
+             coreEngineUrl:'http://engine:3001', corsOrigins:['http://127.0.0.1:3000']}
+          process.env.JWT_SECRET = require('node:crypto').randomBytes(32).toString('hex')
+          new Service(options).start().catch(err => { console.error(err.message); process.exit(1) })
+          JS
+          cat > local.yml <<'YAML'
+          x-service: &service
+            image: node:22-bookworm-slim
+            user: "1000:1000"
+            working_dir: /app
+            volumes: ["./:/app:ro"]
+            tmpfs: ["/app/logs:mode=1777", "/tmp:mode=1777"]
+            environment:
+              NODE_ENV: development
+              SOLANA_RPC_URL: http://127.0.0.1:8899
+            cap_drop: [ALL]
+            security_opt: ["no-new-privileges:true"]
+          services:
+            engine:
+              <<: *service
+              command: node smoke.cjs engine
+            customer:
+              <<: *service
+              command: node smoke.cjs customer
+          networks:
+            default:
+              internal: true
+          YAML
+          export COMPOSE_FILE=local.yml
+          trap 'docker compose ps -a; docker compose logs --tail 10; docker compose down' EXIT
+          docker compose up -d
+          for pair in engine:3001 customer:3000; do
+            docker compose exec -T "${pair%:*}" node -e '
+              (async () => {
+                for(let n=0;n<30;n++){
+                  try {
+                    const res=await fetch("http://127.0.0.1:"+process.argv[1]+"/health")
+                    console.log("local port",process.argv[1],"HTTP",res.status)
+                    if(res.status===200) return
+                  } catch {}
+                  await new Promise(resolve=>setTimeout(resolve,1000))
+                }
+                process.exit(1)
+              })()' "${pair#*:}"
+          done
