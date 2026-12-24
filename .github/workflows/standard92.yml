@@ -1,0 +1,33 @@
+name: Local Compose regression
+on:
+  push:
+    branches: [verify/92-standard-compose]
+permissions:
+  contents: read
+jobs:
+  standard:
+    runs-on: ubuntu-latest
+    if: github.repository == 'suirindo/switchboard'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Local validator and standard startup
+        run: |
+          set -euo pipefail
+          docker compose version
+          cp .env.example .env
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o solana.tbz https://github.com/anza-xyz/agave/releases/download/v4.4.1/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+          echo "5b0f0fc7e4eedace05f6455de00aa1f2f3d1642068f1e8d50760ba49112c3941  solana.tbz" | sha256sum -c -
+          tar xjf solana.tbz
+          gateway=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          solana-release/bin/solana-test-validator --bind-address "$gateway" --ledger local-ledger >validator.log 2>&1 &
+          validator=$!
+          cd "$GITHUB_WORKSPACE"
+          trap 'kill "$validator" || true; docker compose ps -a; docker compose logs --tail 16 | grep -Ei "exception|error|failed|unhealthy|started|ready" | cut -c1-210 || true; npm run docker:down' EXIT
+          curl -fsS --retry 25 --retry-delay 1 --retry-connrefused "http://$gateway:8899/health" | grep -x ok
+          npm run docker:up
+          sh docker/check-local.sh
+          if docker compose logs | grep -q 'Solana connection check failed'; then exit 1; fi
