@@ -20,6 +20,7 @@ jobs:
           docker compose config -q
           node --version
           npm ci --ignore-scripts --no-audit --no-fund
+          npm rebuild bcrypt --build-from-source
           npm run build:core
           npm run build -w @switchboard/customer-api
           npm run build -w @switchboard/core-engine
@@ -62,7 +63,7 @@ jobs:
           YAML
           mkdir -p logs
           export COMPOSE_FILE=local.yml
-          trap 'docker compose ps -a; docker compose logs --tail 10; docker compose down' EXIT
+          trap 'docker compose ps -a; docker compose logs --tail 35; docker compose down' EXIT
           docker compose up -d
           for pair in engine:3001 customer:3000; do
             docker compose exec -T "${pair%:*}" node -e '
