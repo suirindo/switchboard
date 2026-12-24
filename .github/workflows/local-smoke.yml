@@ -40,7 +40,7 @@ jobs:
           JS
           cat > local.yml <<'YAML'
           x-service: &service
-            image: node:22-bookworm-slim
+            image: node:22-trixie-slim
             user: "1000:1000"
             working_dir: /app
             volumes: ["./:/app:ro"]
