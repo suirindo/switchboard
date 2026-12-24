@@ -31,7 +31,7 @@ jobs:
           const Service = engine ? require('./packages/services/core-engine/dist').CoreEngineService :
             require('./packages/services/customer-api/dist').CustomerApiService
           const options = engine ?
-            {name:'core_engine_local', version:'0.1.0', port:3001, solanaRpcUrl:'http://127.0.0.1:8899',
+            {name:'core_engine_local', version:'0.1.0', port:3001, solanaRpcUrl:process.env.SOLANA_RPC_URL,
              chains:{}, streamingEnabled:false, batchProcessingSize:50, coordinationLatencyTarget:400} :
             {name:'customer_api_local', version:'0.1.0', port:3000,
              coreEngineUrl:'http://engine:3001', corsOrigins:['http://127.0.0.1:3000']}
@@ -47,35 +47,46 @@ jobs:
             tmpfs: ["/app/logs:mode=1777", "/tmp:mode=1777"]
             environment:
               NODE_ENV: development
-              SOLANA_RPC_URL: http://127.0.0.1:8899
+              SOLANA_RPC_URL: http://${GATEWAY}:8899
             cap_drop: [ALL]
             security_opt: ["no-new-privileges:true"]
           services:
             engine:
               <<: *service
-              command: node smoke.cjs engine
+              command: node --min-semi-space-size=16 --initial-old-space-size=128 smoke.cjs engine
             customer:
               <<: *service
-              command: node smoke.cjs customer
+              command: node --min-semi-space-size=16 --initial-old-space-size=128 smoke.cjs customer
           networks:
             default:
-              internal: true
+              external: true
+              name: local92
           YAML
           mkdir -p logs
+          docker network create --internal local92
+          export GATEWAY=$(docker network inspect local92 -f '{{(index .IPAM.Config 0).Gateway}}')
           export COMPOSE_FILE=local.yml
-          trap 'docker compose ps -a; docker compose logs --tail 35; docker compose down' EXIT
-          docker compose up -d
-          for pair in engine:3001 customer:3000; do
-            docker compose exec -T "${pair%:*}" node -e '
-              (async () => {
-                for(let n=0;n<30;n++){
-                  try {
-                    const res=await fetch("http://127.0.0.1:"+process.argv[1]+"/health")
-                    console.log("local port",process.argv[1],"HTTP",res.status)
-                    if(res.status===200) return
-                  } catch {}
-                  await new Promise(resolve=>setTimeout(resolve,1000))
-                }
-                process.exit(1)
-              })()' "${pair#*:}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 -o solana.tbz https://github.com/anza-xyz/agave/releases/download/v4.4.1/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+          echo "5b0f0fc7e4eedace05f6455de00aa1f2f3d1642068f1e8d50760ba49112c3941  solana.tbz" | sha256sum -c -
+          tar xjf solana.tbz
+          solana-release/bin/solana-test-validator --bind-address "$GATEWAY" --ledger local-ledger >validator.log 2>&1 &
+          validator=$!
+          cd "$GITHUB_WORKSPACE"
+          trap 'docker compose ps -a; docker compose logs --tail 22; docker compose down; kill "$validator" || true; docker network rm local92' EXIT
+          for i in {1..30}; do
+            curl -fsS http://"$GATEWAY":8899/health 2>/dev/null | grep -qx ok && break
+            if ! kill -0 "$validator"; then tail -10 "$RUNNER_TEMP"/validator.log; exit 1; fi
+            sleep 1
           done
+          curl -fsS http://"$GATEWAY":8899/health | grep -x ok
+          docker compose up -d
+          sleep 7
+          for delay in 0 32; do
+            sleep "$delay"
+            for pair in engine:3001 customer:3000; do
+              ip=$(docker inspect -f '{{.NetworkSettings.Networks.local92.IPAddress}}' "$(docker compose ps -q "${pair%:*}")")
+              curl -fsS -o /dev/null -w "${pair} /health HTTP %{http_code}\\n" "http://$ip:${pair#*:}/health"
+            done
+          done
+          if docker compose logs | grep 'Solana connection check failed'; then exit 1; fi
